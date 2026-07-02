@@ -1,0 +1,52 @@
+"""Shared graph state and the Pydantic payloads it carries."""
+
+from __future__ import annotations
+
+from operator import add
+from typing import Annotated, Literal, TypedDict
+
+from pydantic import BaseModel, Field
+
+Pace = Literal["relaxed", "medium", "packed"]
+
+
+class TripConstraints(BaseModel):
+    """The user's trip request, parsed from natural language."""
+
+    destination: str = Field(description="City or region, e.g. 'Tokyo'")
+    num_days: int = Field(ge=1, description="Trip length in days")
+    budget_usd: float | None = Field(default=None, description="Total budget in USD, if stated")
+    pace: Pace = Field(default="medium")
+    interests: list[str] = Field(default_factory=list)
+    dealbreakers: list[str] = Field(default_factory=list)
+
+
+class Activity(BaseModel):
+    name: str
+    area: str = Field(description="Neighborhood/district, used for geographic clustering")
+    est_cost: float = Field(ge=0, description="Estimated cost in USD")
+    est_duration: float = Field(gt=0, description="Estimated duration in hours")
+    time_block: Literal["morning", "afternoon", "evening"]
+
+
+class Day(BaseModel):
+    day_number: int = Field(ge=1)
+    activities: list[Activity] = Field(default_factory=list)
+
+
+class Itinerary(BaseModel):
+    days: list[Day] = Field(default_factory=list)
+
+
+# The graph's shared memory. Plain TypedDict (not a Pydantic model) so LangGraph
+# can merge each node's partial return dict cheaply; the *values* it holds are
+# Pydantic models, so LLM output is validated at the boundary.
+#   total=False -> a node may return only the keys it changed.
+#   warnings uses the `add` reducer -> writes accumulate instead of
+#   overwriting (last-write-wins). Matters once slice 2 writes in parallel.
+class TripState(TypedDict, total=False):
+    raw_request: str
+    constraints: TripConstraints | None
+    itinerary: Itinerary | None
+    final_markdown: str
+    warnings: Annotated[list[str], add]
