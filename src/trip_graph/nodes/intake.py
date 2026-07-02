@@ -6,7 +6,7 @@ from langchain_anthropic import ChatAnthropic
 
 from trip_graph.state import TripConstraints, TripState
 
-DEFAULT_MODEL = "claude-3-5-haiku-20241022"
+DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 
 _SYSTEM = (
     "You extract structured trip constraints from a traveler's free-text request. "
