@@ -96,11 +96,11 @@ def critic_node(state: TripState) -> dict:
 def route_after_critic(state: TripState) -> str:
     """Pure routing: read the verdict, name the next node.
 
-    No complaints -> finalize. Complaints but out of loops -> finalize anyway
-    (proceed with warnings). Otherwise -> back to planner to revise.
+    No complaints -> human_review (let human see it). Complaints but out of
+    loops -> human_review anyway (proceed with warnings). Otherwise -> planner.
     """
     if not state.get("critic_feedback"):
-        return "finalize"
+        return "human_review"
     if state.get("loop_count", 0) >= MAX_LOOPS:
-        return "finalize"
+        return "human_review"
     return "planner"

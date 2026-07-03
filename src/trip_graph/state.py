@@ -64,5 +64,9 @@ class TripState(TypedDict, total=False):
     # (critic) each cycle -> plain last-write-wins, no reducer.
     loop_count: int
     critic_feedback: list[str]
+    # Human review. human_feedback = raw text the user typed. days_to_revise =
+    # parsed day numbers to re-plan; empty list means the user approved.
+    human_feedback: str
+    days_to_revise: list[int]
     final_markdown: str
     warnings: Annotated[list[str], add]

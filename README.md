@@ -17,7 +17,10 @@ flowchart TD
     planner --> critic
 
     critic -->|"complaints & loops left"| planner
-    critic -->|"approved OR max loops hit"| finalize
+    critic -->|"approved OR max loops hit"| human_review
+
+    human_review -->|"approve"| finalize
+    human_review -->|"day X needs changes"| planner
 
     finalize --> END([END])
 
@@ -26,6 +29,7 @@ flowchart TD
     style logistics_research fill:#dbeafe
     style critic fill:#fef9c3
     style planner fill:#dcfce7
+    style human_review fill:#fce7f3
 ```
 
 **Nodes**
@@ -35,11 +39,13 @@ flowchart TD
 | `attractions_research` | Tavily search → attractions findings |
 | `food_research` | Tavily search → food findings |
 | `logistics_research` | Tavily search → transport/logistics findings |
-| `planner` | Builds day-by-day itinerary from constraints + research |
-| `critic` | Checks budget, pace, dealbreakers — loops back or approves |
+| `planner` | Builds full or partial itinerary from research + feedback |
+| `critic` | Checks budget, pace, dealbreakers — loops back or hands off |
+| `human_review` | Pauses via `interrupt()` — waits for approval or feedback |
 | `finalize` | Renders markdown with cost subtotals |
 
 **Key patterns**
 - Blue = parallel research fan-out (all three run simultaneously, planner waits for all)
-- Yellow = conditional edge — `route_after_critic` picks `planner` or `finalize`
-- Green = planner can be re-entered up to 3 times before critic gives up
+- Yellow = conditional edge — `route_after_critic` picks `planner` or `human_review`
+- Green = planner re-entered by critic loop (max 3×) or human feedback (unlimited)
+- Pink = `interrupt()` pause point — graph freezes here, resumes on human input
