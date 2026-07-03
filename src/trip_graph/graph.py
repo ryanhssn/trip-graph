@@ -2,8 +2,21 @@
 
 from __future__ import annotations
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
+
+# Explicitly register our Pydantic state types so the checkpointer doesn't
+# emit "Deserializing unregistered type" warnings. SAFE_MSGPACK_TYPES (datetime,
+# UUID, LangChain messages, etc.) are always allowed; this list only extends it.
+TRIP_SERDE = JsonPlusSerializer(
+    allowed_msgpack_modules=[
+        ("trip_graph.state", "TripConstraints"),
+        ("trip_graph.state", "Finding"),
+        ("trip_graph.state", "Itinerary"),
+    ]
+)
 
 from trip_graph.nodes.critic import critic_node, route_after_critic
 from trip_graph.nodes.finalize import finalize_node
@@ -26,7 +39,7 @@ RESEARCH_NODES = (
 )
 
 
-def build_graph():
+def build_graph(checkpointer: BaseCheckpointSaver | None = None):
     builder = StateGraph(TripState)
     builder.add_node('intake', intake_node)
     builder.add_node('attractions_research', attractions_research)
@@ -58,6 +71,6 @@ def build_graph():
 
     builder.add_edge('finalize', END)
 
-    # interrupt() requires a checkpointer to save state when the graph pauses.
-    # MemorySaver keeps state in RAM (lost on restart). SqliteSaver persists to disk.
-    return builder.compile(checkpointer=MemorySaver())
+    # interrupt() requires a checkpointer. Caller passes SqliteSaver for
+    # persistence; tests pass MemorySaver; None falls back to MemorySaver.
+    return builder.compile(checkpointer=checkpointer or MemorySaver(serde=TRIP_SERDE))

@@ -56,6 +56,8 @@ def _build_prompt(
         "Plan ONLY the days listed in 'Days to plan'. Return them as a list of Day objects.",
         "Each day: 2-4 activities across morning/afternoon/evening time blocks.",
         "Use real named places from the research. Vary areas across days.",
+        "For food interests: recommend actual restaurants, cafes, and street food spots — "
+        "NOT cooking classes or food workshops unless the user explicitly asked for them.",
     ]
     return "\n".join(parts)
 
