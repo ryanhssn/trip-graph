@@ -59,5 +59,10 @@ class TripState(TypedDict, total=False):
     food: list[Finding] | None
     logistics: list[Finding] | None
     itinerary: Itinerary | None
+    # Critic loop. loop_count persists across critic->planner cycles so the
+    # loop can terminate (a local var would reset every visit). Single writer
+    # (critic) each cycle -> plain last-write-wins, no reducer.
+    loop_count: int
+    critic_feedback: list[str]
     final_markdown: str
     warnings: Annotated[list[str], add]
