@@ -21,6 +21,12 @@ class TripConstraints(BaseModel):
     dealbreakers: list[str] = Field(default_factory=list)
 
 
+class Finding(BaseModel):
+    """One web-search result kept from research."""  
+    title: str
+    url: str
+    snippet: str
+
 class Activity(BaseModel):
     name: str
     area: str = Field(description="Neighborhood/district, used for geographic clustering")
@@ -47,6 +53,11 @@ class Itinerary(BaseModel):
 class TripState(TypedDict, total=False):
     raw_request: str
     constraints: TripConstraints | None
+    # Three research nodes write these in parallel, but each writes its OWN
+    # key -> no collision -> no reducer needed. (Contrast: warning below.)
+    attractions: list[Finding] | None
+    food: list[Finding] | None
+    logistics: list[Finding] | None
     itinerary: Itinerary | None
     final_markdown: str
     warnings: Annotated[list[str], add]
