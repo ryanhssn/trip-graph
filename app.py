@@ -7,14 +7,18 @@ then resumes with the user's feedback. Repeats until the graph finishes.
 
 from __future__ import annotations
 
+import sqlite3
 import sys
 import time
 import uuid
 
 from dotenv import load_dotenv
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
-from trip_graph.graph import build_graph
+from trip_graph.graph import TRIP_SERDE, build_graph
+
+DB_PATH = "tripgraph.db"
 
 
 def _show_interrupt(payload: dict) -> None:
@@ -42,41 +46,40 @@ def main() -> None:
         print("No trip description given.", file=sys.stderr)
         raise SystemExit(1)
 
-    graph = build_graph()
-    # Each trip gets a unique thread_id so sessions don't collide.
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        checkpointer = SqliteSaver(conn, serde=TRIP_SERDE)
+        graph = build_graph(checkpointer=checkpointer)
+        config = {"configurable": {"thread_id": str(uuid.uuid4())}}
 
-    result = None
-    inputs = {"raw_request": request}
+        result = None
+        inputs = {"raw_request": request}
 
-    while True:
-        node_start = time.time()
-        for event in graph.stream(inputs, config, stream_mode="updates"):
-            # event = {node_name: output_dict} for each node that just finished
-            for node_name in event:
-                elapsed = time.time() - node_start
-                print(f"  [{node_name}] done ({elapsed:.1f}s)")
-                node_start = time.time()
-            # keep last full state for final output
-        result = graph.get_state(config).values
+        while True:
+            node_start = time.time()
+            for event in graph.stream(inputs, config, stream_mode="updates"):
+                for node_name in event:
+                    elapsed = time.time() - node_start
+                    print(f"  [{node_name}] done ({elapsed:.1f}s)")
+                    node_start = time.time()
+            result = graph.get_state(config).values
 
-        # Check if the graph is paused at an interrupt.
-        state = graph.get_state(config)
-        if not state.next:
-            break
-
-        # Find the interrupt payload from human_review_node and show it.
-        for task in state.tasks:
-            if hasattr(task, "interrupts") and task.interrupts:
-                _show_interrupt(task.interrupts[0].value)
+            state = graph.get_state(config)
+            if not state.next:
                 break
 
-        feedback = input("\nYour response: ").strip()
-        # Resume the graph, passing the user's feedback as interrupt()'s return value.
-        inputs = Command(resume=feedback)
+            for task in state.tasks:
+                if hasattr(task, "interrupts") and task.interrupts:
+                    _show_interrupt(task.interrupts[0].value)
+                    break
 
-    if result and result.get("final_markdown"):
-        print("\n" + result["final_markdown"])
+            feedback = input("\nYour response: ").strip()
+            inputs = Command(resume=feedback)
+
+        if result and result.get("final_markdown"):
+            print("\n" + result["final_markdown"])
+    finally:
+        conn.close()
 
 
 if __name__ == "__main__":

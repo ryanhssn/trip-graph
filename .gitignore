@@ -6,3 +6,6 @@ venv/
 .env
 .ruff_cache/
 *.sqlite
+*.db
+*.db-shm
+*.db-wal
