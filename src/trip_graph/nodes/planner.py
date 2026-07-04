@@ -32,7 +32,7 @@ def _build_prompt(
     parts = [
         f"Destination: {constraints.destination}",
         f"Days to plan: {days_to_plan}",
-        f"Budget: {'$' + str(constraints.budget_usd) if constraints.budget_usd else 'not specified'}",
+        f"Budget: {str(constraints.budget) + ' ' + constraints.budget_currency if constraints.budget else 'not specified'}",
         f"Pace: {constraints.pace}",
         f"Interests: {', '.join(constraints.interests) or 'general'}",
         f"Dealbreakers: {', '.join(constraints.dealbreakers) or 'none'}",

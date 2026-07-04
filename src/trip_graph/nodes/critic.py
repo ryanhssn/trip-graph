@@ -30,11 +30,12 @@ class _CriticVerdict(BaseModel):
 
 
 def _budget_check(constraints: TripConstraints, itinerary: Itinerary) -> list[str]:
-    if constraints.budget_usd is None:
+    if constraints.budget is None:
         return []
     total = sum(a.est_cost for day in itinerary.days for a in day.activities)
-    if total > constraints.budget_usd:
-        return [f"Total cost ${total:.0f} exceeds budget ${constraints.budget_usd:.0f}."]
+    if total > constraints.budget:
+        cur = constraints.budget_currency
+        return [f"Total cost {total:.0f} {cur} exceeds budget {constraints.budget:.0f} {cur}."]
     return []
 
 

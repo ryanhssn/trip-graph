@@ -85,9 +85,10 @@ Your request goes through `intake` (parsed into structured constraints), then th
 flowchart TD
     START([START]) --> intake
 
-    intake --> attractions_research
-    intake --> food_research
-    intake --> logistics_research
+    intake -->|"valid request"| attractions_research
+    intake -->|"valid request"| food_research
+    intake -->|"valid request"| logistics_research
+    intake -->|"invalid input"| END([END])
 
     attractions_research --> planner
     food_research --> planner

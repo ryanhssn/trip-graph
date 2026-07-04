@@ -15,7 +15,8 @@ class TripConstraints(BaseModel):
 
     destination: str = Field(description="City or region, e.g. 'Tokyo'")
     num_days: int = Field(ge=1, description="Trip length in days")
-    budget_usd: float | None = Field(default=None, description="Total budget in USD, if stated")
+    budget: float | None = Field(default=None, description="Budget amount if stated")
+    budget_currency: str = Field(default="USD", description="Currency code: USD, GBP, EUR, JPY, INR, etc.")
     pace: Pace = Field(default="medium")
     interests: list[str] = Field(default_factory=list)
     dealbreakers: list[str] = Field(default_factory=list)
@@ -52,6 +53,7 @@ class Itinerary(BaseModel):
 #   overwriting (last-write-wins). Matters once slice 2 writes in parallel.
 class TripState(TypedDict, total=False):
     raw_request: str
+    error_message: str | None
     constraints: TripConstraints | None
     # Three research nodes write these in parallel, but each writes its OWN
     # key -> no collision -> no reducer needed. (Contrast: warning below.)
