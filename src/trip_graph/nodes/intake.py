@@ -8,6 +8,7 @@ to END via route_after_intake in graph.py — no exceptions, no sentinels.
 from __future__ import annotations
 
 from langchain_anthropic import ChatAnthropic
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
 from trip_graph.state import Pace, TripConstraints, TripState
@@ -39,8 +40,9 @@ class _IntakeResult(BaseModel):
     dealbreakers: list[str] = Field(default_factory=list)
 
 
-def intake_node(state: TripState) -> dict:
-    llm = ChatAnthropic(model=DEFAULT_MODEL, temperature=0)
+def intake_node(state: TripState, config: RunnableConfig) -> dict:
+    api_key = config.get("configurable", {}).get("api_key")
+    llm = ChatAnthropic(model=DEFAULT_MODEL, temperature=0, **({"api_key": api_key} if api_key else {}))
     parser = llm.with_structured_output(_IntakeResult)
     result = parser.invoke([
         ("system", _SYSTEM),

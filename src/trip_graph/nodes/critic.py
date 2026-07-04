@@ -9,6 +9,7 @@ the prompt is tightly scoped and the deterministic checks handle the hard math.
 from __future__ import annotations
 
 from langchain_anthropic import ChatAnthropic
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
 from trip_graph.state import Itinerary, TripConstraints, TripState
@@ -52,8 +53,8 @@ def _pace_check(constraints: TripConstraints, itinerary: Itinerary) -> list[str]
     return complaints
 
 
-def _llm_check(constraints: TripConstraints, itinerary: Itinerary) -> list[str]:
-    llm = ChatAnthropic(model=CRITIC_MODEL, temperature=0)
+def _llm_check(constraints: TripConstraints, itinerary: Itinerary, api_key: str | None = None) -> list[str]:
+    llm = ChatAnthropic(model=CRITIC_MODEL, temperature=0, **({"api_key": api_key} if api_key else {}))
     critic = llm.with_structured_output(_CriticVerdict)
     verdict = critic.invoke(
         [
@@ -73,17 +74,18 @@ def _llm_check(constraints: TripConstraints, itinerary: Itinerary) -> list[str]:
     return verdict.complaints
 
 
-def critic_node(state: TripState) -> dict:
+def critic_node(state: TripState, config: RunnableConfig) -> dict:
     constraints = state["constraints"]
     itinerary = state["itinerary"]
     assert constraints is not None and itinerary is not None
 
     loop_count = state.get("loop_count", 0) + 1
 
+    api_key = config.get("configurable", {}).get("api_key")
     # Deterministic first; only spend an LLM call if the math is clean.
     complaints = _budget_check(constraints, itinerary) + _pace_check(constraints, itinerary)
     if not complaints:
-        complaints = _llm_check(constraints, itinerary) # call llm only if no deterministic complaints
+        complaints = _llm_check(constraints, itinerary, api_key=api_key)
 
     update: dict = {"loop_count": loop_count, "critic_feedback": complaints}
     if complaints and loop_count >= MAX_LOOPS:

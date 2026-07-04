@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 from langchain_anthropic import ChatAnthropic
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
 from trip_graph.state import Day, Itinerary, TripConstraints, TripState
@@ -87,7 +88,7 @@ def _research_context(state: TripState) -> str:
     return "\n\n".join(sections) or "No research available."
 
 
-def planner_node(state: TripState) -> dict:
+def planner_node(state: TripState, config: RunnableConfig) -> dict:
     constraints = state["constraints"]
     assert constraints is not None
 
@@ -108,7 +109,8 @@ def planner_node(state: TripState) -> dict:
         critic_feedback=critic_feedback,
     )
 
-    llm = ChatAnthropic(model=PLANNER_MODEL, temperature=0.3)
+    api_key = config.get("configurable", {}).get("api_key")
+    llm = ChatAnthropic(model=PLANNER_MODEL, temperature=0.3, **({"api_key": api_key} if api_key else {}))
     planner = llm.with_structured_output(_PlanOutput)
     result = planner.invoke([
         ("system", "You are an expert travel planner. Output only the requested days."),
