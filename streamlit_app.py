@@ -45,6 +45,7 @@ defaults = {
     "destination": None,
     "runs_used": 0,
     "user_api_key": "",
+    "last_error": None,
 }
 for key, val in defaults.items():
     if key not in st.session_state:
@@ -200,6 +201,13 @@ def _run_graph(inputs) -> None:
                         st.write(f"✓ **{node_name}**")
 
         state = graph.get_state(config)
+        error = state.values.get("error_message")
+        if error:
+            status.update(label="Couldn't plan that trip", state="error")
+            st.session_state.last_error = error
+            st.session_state.phase = "idle"
+            st.session_state.runs_used = max(0, st.session_state.runs_used - 1)
+            return
         constraints = state.values.get("constraints")
 
         if state.next:
@@ -231,6 +239,10 @@ def _run_graph(inputs) -> None:
 if st.session_state.phase == "idle":
     st.title("ᯓ ✈︎ Trip Graph")
     st.caption("Describe your trip — the agent researches, plans, and self-checks it.")
+
+    if st.session_state.last_error:
+        st.error(st.session_state.last_error)
+        st.session_state.last_error = None
 
     capped = (
         st.session_state.runs_used >= MAX_FREE_RUNS

@@ -42,6 +42,13 @@ RESEARCH_NODES = (
 )
 
 
+def route_after_intake(state: TripState) -> list[str] | str:
+    """Route to research fan-out on valid input, or END on error."""
+    if state.get("error_message"):
+        return END
+    return list(RESEARCH_NODES)
+
+
 def build_graph(checkpointer: BaseCheckpointSaver | None = None):
     builder = StateGraph(TripState)
     builder.add_node('intake', intake_node)
@@ -55,11 +62,10 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None):
 
     builder.add_edge(START, 'intake')
 
-    # Fan-out: intake -> each research node, so the three run in parallel.
-    # Fan-in: each research node -> planner, so planner runs once, after all
-    # three finish (LangGraph waits on every incoming edge).
+    # intake fans out to research if valid, or terminates to END on error.
+    # Fan-in: each research node -> planner runs once after all three finish.
+    builder.add_conditional_edges('intake', route_after_intake)
     for node in RESEARCH_NODES:
-        builder.add_edge('intake', node)
         builder.add_edge(node, 'planner')
 
     builder.add_edge('planner', 'critic')

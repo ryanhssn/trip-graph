@@ -21,9 +21,10 @@ def _render(constraints: TripConstraints, itinerary: Itinerary) -> str:
         lines.append("")
         grand_total += subtotal
 
-    lines.append(f"**Total estimated cost: ${grand_total:.0f}**")
-    if constraints.budget_usd is not None:
-        lines.append(f"_Budget: ${constraints.budget_usd:.0f}_")
+    cur = constraints.budget_currency
+    lines.append(f"**Total estimated cost: {grand_total:.0f} {cur}**")
+    if constraints.budget is not None:
+        lines.append(f"_Budget: {constraints.budget:.0f} {cur}_")
     return "\n".join(lines)
 
 

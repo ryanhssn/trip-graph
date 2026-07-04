@@ -20,7 +20,7 @@ from trip_graph.state import Activity, Day, Itinerary, TripConstraints
 # ── fixtures ──────────────────────────────────────────────────────────────────
 
 def _constraints(**kwargs) -> TripConstraints:
-    defaults = dict(destination="Tokyo", num_days=2, budget_usd=200.0, pace="medium")
+    defaults = dict(destination="Tokyo", num_days=2, budget=200.0, pace="medium")
     return TripConstraints(**{**defaults, **kwargs})
 
 
@@ -45,13 +45,13 @@ def _itinerary(*day_specs: list[tuple[float, float]]) -> Itinerary:
 # ── budget check ──────────────────────────────────────────────────────────────
 
 def test_budget_check_passes_when_within():
-    c = _constraints(budget_usd=200.0)
+    c = _constraints(budget=200.0)
     it = _itinerary([(50.0, 2.0), (50.0, 2.0)])  # total $100
     assert _budget_check(c, it) == []
 
 
 def test_budget_check_fails_when_over():
-    c = _constraints(budget_usd=80.0)
+    c = _constraints(budget=80.0)
     it = _itinerary([(50.0, 2.0), (50.0, 2.0)])  # total $100 > $80
     complaints = _budget_check(c, it)
     assert len(complaints) == 1
@@ -59,7 +59,7 @@ def test_budget_check_fails_when_over():
 
 
 def test_budget_check_skips_when_no_budget():
-    c = _constraints(budget_usd=None)
+    c = _constraints(budget=None)
     it = _itinerary([(9999.0, 2.0)])
     assert _budget_check(c, it) == []
 
