@@ -7,9 +7,12 @@ phase the graph is in: idle -> running -> interrupted -> done.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import time
 import uuid
+
+MAX_FREE_RUNS = 2
 
 import pydeck as pdk
 import requests
@@ -40,6 +43,8 @@ defaults = {
     "city_image_url": None,
     "geocoded_points": None,
     "destination": None,
+    "runs_used": 0,
+    "user_api_key": "",
 }
 for key, val in defaults.items():
     if key not in st.session_state:
@@ -227,22 +232,40 @@ if st.session_state.phase == "idle":
     st.title("ᯓ ✈︎ Trip Graph")
     st.caption("Describe your trip — the agent researches, plans, and self-checks it.")
 
-    with st.form("trip_form"):
-        request = st.text_area(
-            "Describe your trip",
-            value="5 days in Tokyo, $2000 budget, love food, hate museums, medium pace",
-            height=100,
-        )
-        submitted = st.form_submit_button("Plan my trip →", use_container_width=True)
+    capped = (
+        st.session_state.runs_used >= MAX_FREE_RUNS
+        and not st.session_state.user_api_key
+    )
 
-    if submitted and request.strip():
-        st.session_state.request = request.strip()
-        st.session_state.thread_id = str(uuid.uuid4())
-        st.session_state.phase = "running"
-        st.rerun()
+    if capped:
+        st.info(f"You've used your {MAX_FREE_RUNS} free runs. Add your own Anthropic API key to keep going.")
+        with st.form("api_key_form"):
+            key = st.text_input("Anthropic API key", type="password", placeholder="sk-ant-...")
+            unlocked = st.form_submit_button("Unlock →", use_container_width=True)
+        if unlocked and key.strip().startswith("sk-"):
+            st.session_state.user_api_key = key.strip()
+            st.rerun()
+    else:
+        with st.form("trip_form"):
+            request = st.text_area(
+                "Describe your trip",
+                value="5 days in Tokyo, $2000 budget, love food, hate museums, medium pace",
+                height=100,
+            )
+            submitted = st.form_submit_button("Plan my trip →", use_container_width=True)
+
+        if submitted and request.strip():
+            st.session_state.request = request.strip()
+            st.session_state.thread_id = str(uuid.uuid4())
+            st.session_state.runs_used += 1
+            st.session_state.phase = "running"
+            st.rerun()
 
 # ── phase: running ─────────────────────────────────────────────────────────────
 elif st.session_state.phase == "running":
+    if st.session_state.user_api_key:
+        os.environ["ANTHROPIC_API_KEY"] = st.session_state.user_api_key
+
     st.title("ᯓ ✈︎ Trip Graph")
     st.caption("Describe your trip — the agent researches, plans, and self-checks it.")
 
