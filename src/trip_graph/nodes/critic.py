@@ -2,8 +2,8 @@
 
 Deterministic checks (budget, daily hours) run first and gate the LLM check:
 if the cheap math already found problems, we skip the paid LLM call. The LLM
-check does judgment (dealbreakers, feasibility), so it uses Sonnet, not the
-cheaper Haiku that intake's extraction uses.
+check does judgment (dealbreakers, feasibility) — Haiku is sufficient because
+the prompt is tightly scoped and the deterministic checks handle the hard math.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from trip_graph.state import Itinerary, TripConstraints, TripState
 
-CRITIC_MODEL = "claude-sonnet-4-6"
+CRITIC_MODEL = "claude-haiku-4-5-20251001"
 MAX_LOOPS = 3
 
 # TODO: tune these thresholds by hand. Max on-activity hours per day by pace.

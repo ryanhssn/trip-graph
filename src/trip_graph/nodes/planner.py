@@ -27,6 +27,7 @@ def _build_prompt(
     days_to_plan: list[int],
     existing_itinerary: Itinerary | None,
     human_feedback: str | None,
+    critic_feedback: list[str] | None = None,
 ) -> str:
     parts = [
         f"Destination: {constraints.destination}",
@@ -48,6 +49,14 @@ def _build_prompt(
             "Only re-plan the days listed above. Address the feedback.",
         ]
 
+    if critic_feedback:
+        parts += [
+            "",
+            "Previous plan was rejected. Specific issues to fix:",
+            *[f"- {c}" for c in critic_feedback],
+            "Address each issue in this revision.",
+        ]
+
     # TODO: geographic clustering prompt. Ask the model to group each day's
     # activities by area to minimise travel. E.g. "keep all morning/afternoon
     # activities in the same neighbourhood where possible."
@@ -59,6 +68,12 @@ def _build_prompt(
         "For food interests: recommend actual restaurants, cafes, and street food spots — "
         "NOT cooking classes or food workshops unless the user explicitly asked for them.",
     ]
+    if constraints.dealbreakers:
+        parts.append(
+            f"HARD CONSTRAINT: Never include activities matching dealbreakers "
+            f"({', '.join(constraints.dealbreakers)}) — not by name, category, or type. "
+            "Replace with food spots, markets, parks, or neighbourhoods instead."
+        )
     return "\n".join(parts)
 
 
@@ -79,6 +94,7 @@ def planner_node(state: TripState) -> dict:
     existing = state.get("itinerary")
     days_to_revise = state.get("days_to_revise") or []
     human_feedback = state.get("human_feedback")
+    critic_feedback = state.get("critic_feedback") or []
 
     # Full plan on first run; partial revision when human flagged specific days.
     days_to_plan = days_to_revise if days_to_revise else list(range(1, constraints.num_days + 1))
@@ -89,6 +105,7 @@ def planner_node(state: TripState) -> dict:
         days_to_plan=days_to_plan,
         existing_itinerary=existing,
         human_feedback=human_feedback,
+        critic_feedback=critic_feedback,
     )
 
     llm = ChatAnthropic(model=PLANNER_MODEL, temperature=0.3)
@@ -107,5 +124,8 @@ def planner_node(state: TripState) -> dict:
     else:
         new_itinerary = Itinerary(days=sorted(result.days, key=lambda d: d.day_number))
 
-    # Reset critic loop count for the fresh plan.
-    return {"itinerary": new_itinerary, "loop_count": 0, "critic_feedback": []}
+    update: dict = {"itinerary": new_itinerary, "critic_feedback": []}
+    if days_to_revise and human_feedback:
+        # Human-initiated revision — reset so critic gets a fresh 3 attempts.
+        update["loop_count"] = 0
+    return update

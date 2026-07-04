@@ -63,6 +63,18 @@ streamlit run streamlit_app.py
 python app.py "5 days in Tokyo, $2000 budget, love food, hate museums, medium pace"
 ```
 
+## Debugging with LangSmith
+
+trip-graph emits traces to [LangSmith](https://smith.langchain.com) automatically — no code changes needed beyond setting three env vars:
+
+```bash
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=<your key from smith.langchain.com>
+LANGCHAIN_PROJECT=trip-graph
+```
+
+Add these to your `.env` file (see `.env.example` for placeholders). A trace shows per-node wall-clock time, token counts, and full LLM input/output for every `intake`, `planner`, and `critic` call — plus the Tavily search spans nested under each research node.
+
 ## How it works
 
 Your request goes through `intake` (parsed into structured constraints), then three research nodes run in parallel to search for attractions, food, and logistics. The `planner` waits for all three before building the itinerary. The `critic` checks it against your budget and pace, looping back to the planner if something is wrong. Once satisfied (or after three attempts), it hands off to `human_review` which pauses the graph and waits for you. Approve and it finalises; give feedback and only the affected days get replanned.
@@ -124,7 +136,7 @@ flowchart TD
 |---|---|
 | Language | Python 3.12 |
 | Agent framework | LangGraph |
-| LLM | Anthropic Claude (Haiku for extraction, Sonnet for planning + critique) |
+| LLM | Anthropic Claude (Haiku for extraction + critique, Sonnet for planning) |
 | Web search | Tavily |
 | UI | Streamlit |
 | Persistence | SQLite via `langgraph-checkpoint-sqlite` |
