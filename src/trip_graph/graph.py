@@ -10,13 +10,16 @@ from langgraph.graph import END, START, StateGraph
 # Explicitly register our Pydantic state types so the checkpointer doesn't
 # emit "Deserializing unregistered type" warnings. SAFE_MSGPACK_TYPES (datetime,
 # UUID, LangChain messages, etc.) are always allowed; this list only extends it.
-TRIP_SERDE = JsonPlusSerializer(
-    allowed_msgpack_modules=[
-        ("trip_graph.state", "TripConstraints"),
-        ("trip_graph.state", "Finding"),
-        ("trip_graph.state", "Itinerary"),
-    ]
-)
+try:
+    TRIP_SERDE = JsonPlusSerializer(
+        allowed_msgpack_modules=[
+            ("trip_graph.state", "TripConstraints"),
+            ("trip_graph.state", "Finding"),
+            ("trip_graph.state", "Itinerary"),
+        ]
+    )
+except TypeError:
+    TRIP_SERDE = JsonPlusSerializer()
 
 from trip_graph.nodes.critic import critic_node, route_after_critic
 from trip_graph.nodes.finalize import finalize_node
