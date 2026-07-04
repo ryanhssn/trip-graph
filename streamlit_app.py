@@ -7,7 +7,6 @@ phase the graph is in: idle -> running -> interrupted -> done.
 
 from __future__ import annotations
 
-import os
 import sqlite3
 import time
 import uuid
@@ -172,33 +171,47 @@ def _render_itinerary(itinerary_dict: dict) -> None:
 
 def _run_graph(inputs) -> None:
     """Stream the graph, update progress, detect interrupt or completion."""
-    config = {"configurable": {"thread_id": st.session_state.thread_id}}
+    configurable = {"thread_id": st.session_state.thread_id}
+    if st.session_state.user_api_key:
+        configurable["api_key"] = st.session_state.user_api_key
+    config = {"configurable": configurable}
 
     with st.status("Planning your trip...", expanded=True) as status:
         active: dict[str, tuple] = {}
 
-        for event_type, event_data in graph.stream(
-            inputs, config, stream_mode=["updates", "messages"]
-        ):
-            if event_type == "messages":
-                chunk, metadata = event_data
-                node = metadata.get("langgraph_node", "")
-                if node:
-                    if node not in active:
-                        ph = st.empty()
-                        ph.markdown(f"⟳ **{node}** &nbsp; _working..._")
-                        active[node] = (ph, time.time())
-                    else:
-                        ph, t0 = active[node]
-                        ph.markdown(f"⟳ **{node}** &nbsp; _{time.time() - t0:.1f}s..._")
+        try:
+            for event_type, event_data in graph.stream(
+                inputs, config, stream_mode=["updates", "messages"]
+            ):
+                if event_type == "messages":
+                    chunk, metadata = event_data
+                    node = metadata.get("langgraph_node", "")
+                    if node:
+                        if node not in active:
+                            ph = st.empty()
+                            ph.markdown(f"⟳ **{node}** &nbsp; _working..._")
+                            active[node] = (ph, time.time())
+                        else:
+                            ph, t0 = active[node]
+                            ph.markdown(f"⟳ **{node}** &nbsp; _{time.time() - t0:.1f}s..._")
 
-            elif event_type == "updates":
-                for node_name in event_data:
-                    if node_name in active:
-                        ph, t0 = active.pop(node_name)
-                        ph.markdown(f"✓ **{node_name}** ({time.time() - t0:.1f}s)")
-                    else:
-                        st.write(f"✓ **{node_name}**")
+                elif event_type == "updates":
+                    for node_name in event_data:
+                        if node_name in active:
+                            ph, t0 = active.pop(node_name)
+                            ph.markdown(f"✓ **{node_name}** ({time.time() - t0:.1f}s)")
+                        else:
+                            st.write(f"✓ **{node_name}**")
+
+        except Exception as exc:
+            status.update(label="Something went wrong", state="error")
+            msg = str(exc)
+            if "authentication" in msg.lower() or "api_key" in msg.lower() or "401" in msg:
+                msg = "Invalid API key. Check your Anthropic key and try again."
+            st.session_state.last_error = msg
+            st.session_state.phase = "idle"
+            st.session_state.runs_used = max(0, st.session_state.runs_used - 1)
+            return
 
         state = graph.get_state(config)
         error = state.values.get("error_message")
@@ -275,9 +288,6 @@ if st.session_state.phase == "idle":
 
 # ── phase: running ─────────────────────────────────────────────────────────────
 elif st.session_state.phase == "running":
-    if st.session_state.user_api_key:
-        os.environ["ANTHROPIC_API_KEY"] = st.session_state.user_api_key
-
     st.title("ᯓ ✈︎ Trip Graph")
     st.caption("Describe your trip — the agent researches, plans, and self-checks it.")
 
@@ -349,7 +359,12 @@ elif st.session_state.phase == "done":
         st.markdown(st.session_state.final_markdown)
 
     if st.button("Plan another trip", use_container_width=True):
+        preserve = {
+            "runs_used": st.session_state.runs_used,
+            "user_api_key": st.session_state.user_api_key,
+        }
         for key in defaults:
             st.session_state[key] = defaults[key]
+        st.session_state.update(preserve)
         st.session_state.graph = None
         st.rerun()
