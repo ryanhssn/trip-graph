@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import time
 
+from langsmith import traceable
 from tavily import TavilyClient
 
 from trip_graph.state import Finding
@@ -17,7 +18,7 @@ from trip_graph.state import Finding
 MAX_ATTEMPTS = 3
 BASE_DELAY_SECONDS = 1.0
 
-
+@traceable(name="tavily_search")
 def tavily_search(query: str, max_results: int = 5) -> list[Finding]:
     client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
     last_error: Exception | None = None
@@ -29,7 +30,7 @@ def tavily_search(query: str, max_results: int = 5) -> list[Finding]:
                 Finding(
                     title=r.get("title", ""),
                     url=r.get("url", ""),
-                    snippet=r.get("content", ""),
+                    snippet=r.get("content", "")[:300].rsplit(" ", 1)[0],
                 )
                 for r in response.get("results", [])
             ]

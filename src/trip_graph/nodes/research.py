@@ -23,6 +23,8 @@ def attractions_research(state: TripState) -> dict:
     c = state["constraints"]
     interests = ", ".join(c.interests) if c.interests else "general sightseeing"
     query = f"best attractions and things to do in {c.destination} for {interests}"
+    if c.dealbreakers:
+        query += f", excluding {', '.join(c.dealbreakers)}"
     return _research("attractions", query)
 
 

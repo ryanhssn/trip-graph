@@ -145,7 +145,7 @@ def _render_map(points: list[dict]) -> None:
             layers=[layer],
             initial_view_state=view,
             tooltip={"text": "{name}\n📍 {area} · {day}"},
-            # Carto dark tiles — free, no Mapbox token needed.
+        # TODO: satellite view — needs Mapbox/MapTiler token
         map_style="https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
         )
     )
@@ -175,12 +175,16 @@ def _run_graph(inputs) -> None:
             inputs, config, stream_mode=["updates", "messages"]
         ):
             if event_type == "messages":
-                _, metadata = event_data
+                chunk, metadata = event_data
                 node = metadata.get("langgraph_node", "")
-                if node and node not in active:
-                    ph = st.empty()
-                    ph.markdown(f"⟳ **{node}** &nbsp; _working..._")
-                    active[node] = (ph, time.time())
+                if node:
+                    if node not in active:
+                        ph = st.empty()
+                        ph.markdown(f"⟳ **{node}** &nbsp; _working..._")
+                        active[node] = (ph, time.time())
+                    else:
+                        ph, t0 = active[node]
+                        ph.markdown(f"⟳ **{node}** &nbsp; _{time.time() - t0:.1f}s..._")
 
             elif event_type == "updates":
                 for node_name in event_data:
